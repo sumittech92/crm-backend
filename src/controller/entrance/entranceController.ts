@@ -52,3 +52,24 @@ export const deleteEntrance = async (req, res) => {
     return sendSuccessResponse(res, "Entrance test deleted successfully", await EntranceService.remove(req.params.id, await resolveOwnerScope(req)));
   } catch (error) { return handleError(res, error, "Entrance test deletion error"); }
 };
+
+export const moveToAdmissions = async (req, res) => {
+  try {
+    if (!schoolOwner(req, res)) return;
+    return sendSuccessResponse(res, "Results moved to Admissions", await EntranceService.moveToAdmissions(req.params.id, await resolveOwnerScope(req)));
+  } catch (error) { return handleError(res, error, "Entrance results to admissions error"); }
+};
+
+// Public website (no sign-in).
+export const getOpenTests = async (req, res) => {
+  try { return sendSuccessResponse(res, "Entrance tests retrieved successfully", await EntranceService.openForRegistration(req.params.siteSlug)); }
+  catch (error) { return handleError(res, error, "Public entrance list error"); }
+};
+export const registerOnline = async (req, res) => {
+  try { return sendSuccessResponse(res, "Registered for the entrance test", await EntranceService.register(req.params.siteSlug, req.params.entranceCode, req.body), HttpStatus.CREATED); }
+  catch (error) { return handleError(res, error, "Public entrance registration error"); }
+};
+export const lookupCandidate = async (req, res) => {
+  try { return sendSuccessResponse(res, "Registration found", await EntranceService.lookup(req.params.siteSlug, req.body)); }
+  catch (error) { return handleError(res, error, "Public entrance lookup error"); }
+};

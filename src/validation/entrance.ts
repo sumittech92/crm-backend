@@ -14,6 +14,8 @@ const fields = Joi.object({
   passMarks: Joi.number().integer().min(0).max(1000).required(),
   instructions: Joi.string().trim().max(1000).allow("", null).optional(),
   cancelled: Joi.boolean().optional(),
+  registrationOpen: Joi.boolean().optional(),
+  resultsPublished: Joi.boolean().optional(),
 });
 
 export const validateCreateEntrance = validateWith(fields.required());
@@ -27,5 +29,19 @@ export const validateEntranceCandidates = validateWith(Joi.object({
     phoneNumber: Joi.string().trim().pattern(/^\d{10}$/).allow("", null).optional().messages({ "string.pattern.base": "Phone must be 10 digits" }),
     marks: Joi.number().min(0).max(1000).allow(null).optional(),
     remarks: Joi.string().trim().max(200).allow("", null).optional(),
+    source: Joi.string().valid("office", "website").optional(),
   })).required(),
+}).required());
+
+/** Website registration for an entrance test (no sign-in). */
+export const validatePublicRegistration = validateWith(Joi.object({
+  studentName: Joi.string().trim().max(60).required(),
+  parentName: Joi.string().trim().max(60).required(),
+  phoneNumber: Joi.string().trim().pattern(/^[6-9]\d{9}$/).required().messages({ "string.pattern.base": "Mobile number must be a valid 10-digit mobile number" }),
+  address: Joi.string().trim().max(250).allow("", null).optional(),
+}).required());
+/** Parents look up an admit card / result with roll no. + mobile. */
+export const validatePublicLookup = validateWith(Joi.object({
+  rollNo: Joi.string().trim().max(30).required(),
+  phoneNumber: Joi.string().trim().pattern(/^\d{10}$/).required().messages({ "string.pattern.base": "Enter the 10-digit mobile number used at registration" }),
 }).required());

@@ -5,6 +5,7 @@ import Admission, { openEnquiryStatuses } from "../../model/admission/admission.
 import Website from "../../model/website/website.js";
 import type { OwnerScope } from "../teacher/teacherInfo.js";
 import { generateSixDigitId } from "../../utilis/generateId.js";
+import { NotificationService } from "../notification/notification.js";
 
 const statusError = (message: string, statusCode: number) => Object.assign(new Error(message), { statusCode });
 const blankToNull = (value: unknown) => typeof value === "string" && !value.trim() ? null : value;
@@ -27,7 +28,8 @@ export class AdmissionService {
   }
 
   /** Website form: refreshes the visitor's open enquiry (same mobile) instead of adding a duplicate. */
-  static async submitPublicEnquiry(siteSlug: string, input: Record<string, any>) {
+  /** `notify: false` when the caller sends its own notification (e.g. an entrance test registration). */
+  static async submitPublicEnquiry(siteSlug: string, input: Record<string, any>, { notify = true } = {}) {
     const owner = await this.findSiteOwner(siteSlug);
     const fields = {
       studentName: input.studentName, parentName: input.parentName, email: blankToNull(input.email),
@@ -40,11 +42,12 @@ export class AdmissionService {
       { $set: { ...fields, status: "new", enquiryDate: new Date() } },
       { new: true, sort: { updatedAt: -1 } },
     );
-    if (open) return { enquiry: open, updated: true };
+    if (open) { if (notify) void NotificationService.onWebsiteEnquiry(open, true); return { enquiry: open, updated: true }; }
     const enquiry = await this.insertWithCode({
       ...fields, countryCode: input.countryCode, phoneNumber: input.phoneNumber,
       adminId: owner._id, workType: owner.workType, source: "website", status: "new",
     });
+    if (notify) void NotificationService.onWebsiteEnquiry(enquiry, false);
     return { enquiry, updated: false };
   }
 

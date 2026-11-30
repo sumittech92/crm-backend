@@ -6,6 +6,7 @@ import Batch from "../../model/teacher/batchModel.js";
 import { generateSixDigitId } from "../../utilis/generateId.js";
 import { parseDay, todayKey } from "../../utilis/ownerScope.js";
 import { StaffActor, actorScope, isOwnerLike, teacherSectionIds } from "../../utilis/staffAccess.js";
+import { NotificationService } from "../notification/notification.js";
 
 const statusError = (message: string, statusCode: number) => Object.assign(new Error(message), { statusCode });
 const dayKey = (date: Date | string) => new Date(date).toISOString().slice(0, 10);
@@ -135,6 +136,7 @@ export class NoticeService {
     for (let attempt = 0; attempt < 10; attempt++) {
       try {
         const notice = await Notice.create({ ...data, noticeCode: generateSixDigitId() });
+        void NotificationService.onNoticePublished(notice.toObject());
         return (await this.present([notice.toObject()], actor, myBatches))[0];
       } catch (error) {
         if (!(error.code === 11000 && error.keyPattern?.noticeCode) || attempt === 9) throw error;
@@ -179,6 +181,8 @@ export class NoticeService {
       { $set: update },
       { new: true, runValidators: true },
     ).lean();
+    // A draft that goes live now tells its audience; edits to an already published notice do not.
+    if (notice.status === "draft" && saved?.status === "published") void NotificationService.onNoticePublished(saved);
     return (await this.present([saved], actor, myBatches))[0];
   }
 

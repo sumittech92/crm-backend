@@ -8,6 +8,7 @@ import { FeeService } from "./fee.js";
 import { StaffScope, studentPlacement, todayKey } from "../../utilis/ownerScope.js";
 import { isOwnStoredFile } from "../../utilis/storedFiles.js";
 import { statusError } from "../../utilis/records.js";
+import { NotificationService } from "../notification/notification.js";
 
 /** Portal payment methods -> the payment modes the Fees module records. */
 const PAYMENT_MODE: Record<string, string> = { UPI: "UPI", Card: "Card", "Net banking": "Net banking", "Bank Transfer": "Bank Transfer", "Cash at office": "Cash" };
@@ -59,6 +60,7 @@ export class FeeSubmissionService {
       reference: input.reference || null, proof: input.proof || null, note: input.note || null,
       submittedBy: user._id, submittedByName: user.role === "parent" ? `${user.fullName || "Parent"} (Parent)` : user.fullName,
     });
+    void NotificationService.onFeeSubmitted(student, created.toObject(), user.role === "parent" ? "Parent" : null);
     return this.present(created.toObject(), student);
   }
 
@@ -80,12 +82,14 @@ export class FeeSubmissionService {
       reference: submission.reference, note: ["Paid through the portal", submission.note].filter(Boolean).join(" · "),
     });
     const saved = await FeeSubmission.findByIdAndUpdate(submission._id, { $set: { status: "approved", reviewNote: "Verified by the office", reviewedBy: reviewer, reviewedAt: new Date(), receiptNo: fee?.lastPayment?.receiptNo ?? null } }, { new: true }).lean();
+    void NotificationService.onFeeReviewed(saved, true);
     return { submission: (await this.presentAll([saved]))[0], fee };
   }
 
   static async reject(scope: StaffScope, id: string, reviewer: unknown, reason?: string | null) {
     const submission = await this.findPending(scope, id);
     const saved = await FeeSubmission.findByIdAndUpdate(submission._id, { $set: { status: "rejected", reviewNote: reason || "Could not verify this payment. Please contact the office.", reviewedBy: reviewer, reviewedAt: new Date() } }, { new: true }).lean();
+    void NotificationService.onFeeReviewed(saved, false);
     return (await this.presentAll([saved]))[0];
   }
 

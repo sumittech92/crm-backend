@@ -8,6 +8,7 @@ import Course from "../../model/teacher/courseModel.js";
 import Batch from "../../model/teacher/batchModel.js";
 import StudentDetailsModel from "../../model/students/studentInfo.js";
 import { BatchService } from "../teacher/batchServices.js";
+import { NotificationService } from "../notification/notification.js";
 import { escapeRegex, parseDay, studentPlacement, todayKey } from "../../utilis/ownerScope.js";
 import { generateSixDigitId } from "../../utilis/generateId.js";
 import { StaffActor, isOwnerLike, teacherBatchIds } from "../../utilis/staffAccess.js";
@@ -384,6 +385,7 @@ export class TestService {
       if (missing.length) throw statusError(`Marks missing — ${missing.map(row => `${row.subject}: ${row.count} student${row.count === 1 ? "" : "s"}`).join("; ")}. Enter marks or mark them absent.`, HttpStatus.BAD_REQUEST);
     }
     const saved = await Test.findByIdAndUpdate(test._id, { $set: { resultsPublished: publish, publishedAt: publish ? new Date() : null } }, { new: true }).lean();
+    if (publish) void NotificationService.onResultsPublished(saved);
     return (await this.present([saved], actor, myBatches))[0];
   }
 

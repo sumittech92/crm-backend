@@ -7,6 +7,7 @@ import HttpStatus from "http-status-codes";
 import { verifyAuthToken, requireOwner, requireStaff } from "../../middleware/authMiddleware.js";
 import { resolveOwnerScope } from "../../utilis/ownerScope.js";
 import StudentDetailsModel from "../../model/students/studentInfo.js";
+import { AuthClass } from "../../services/Auth/auth.js";
 import { sendErrorResponse, sendSuccessResponse } from "../../utilis/response.js";
 
 export const UPLOAD_ROOT = path.resolve(process.cwd(), "uploads");
@@ -183,6 +184,55 @@ router.post("/portal", verifyAuthToken, async (req, res) => {
     const name = String(file.originalname || "file").replace(/[\\/]/g, "_").slice(0, 200);
     return sendSuccessResponse(res, "File uploaded", { url: `${base}/uploads/portal/${req.portalOwnerId}/${file.filename}`, name, size: file.size }, HttpStatus.CREATED);
   });
+});
+
+// Profile photo of the signed-in user (any role): uploads/profile/<userId>/<random name>, JPG / PNG / WebP up to 5 MB.
+const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
+const PHOTO_TYPES: Record<string, string> = { "image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp" };
+const photoUpload = multer({
+  storage: multer.diskStorage({
+    destination: (req, _file, cb) => {
+      const dir = path.join(UPLOAD_ROOT, "profile", String(req.userData._id));
+      fs.mkdir(dir, { recursive: true }, (error) => cb(error, dir));
+    },
+    filename: (_req, file, cb) => cb(null, `${randomUUID()}${PHOTO_TYPES[file.mimetype]}`),
+  }),
+  limits: { fileSize: MAX_PHOTO_BYTES, files: 1 },
+  fileFilter: (_req, file, cb) => {
+    if (PHOTO_TYPES[file.mimetype]) return cb(null, true);
+    return cb(Object.assign(new Error("Upload a JPG, PNG or WebP photo"), { statusCode: HttpStatus.BAD_REQUEST }));
+  },
+});
+
+router.post("/profile-photo", verifyAuthToken, (req, res) => {
+  photoUpload.single("file")(req, res, async (error) => {
+    try {
+      if (error) {
+        const message = error.code === "LIMIT_FILE_SIZE" ? "Photos must be 5 MB or smaller" : error.statusCode ? error.message : "Upload failed";
+        if (!error.statusCode && error.code !== "LIMIT_FILE_SIZE") console.error("Profile photo upload error:", error);
+        return sendErrorResponse(res, message, error.statusCode ?? HttpStatus.BAD_REQUEST);
+      }
+      const file = req.file;
+      if (!file) return sendErrorResponse(res, "Choose a photo to upload", HttpStatus.BAD_REQUEST);
+      const base = process.env.PUBLIC_BASE_URL?.replace(/\/$/, "") || `${req.protocol}://${req.get("host")}`;
+      const url = `${base}/uploads/profile/${req.userData._id}/${file.filename}`;
+      await AuthClass.setProfilePhoto({ _id: req.userData._id, role: req.role }, url);
+      return sendSuccessResponse(res, "Profile photo updated", { profileImage: url }, HttpStatus.CREATED);
+    } catch (saveError) {
+      console.error("Profile photo save error:", saveError);
+      return sendErrorResponse(res, "Something went wrong", HttpStatus.INTERNAL_SERVER_ERROR);
+    }
+  });
+});
+
+router.delete("/profile-photo", verifyAuthToken, async (req, res) => {
+  try {
+    await AuthClass.setProfilePhoto({ _id: req.userData._id, role: req.role }, null);
+    return sendSuccessResponse(res, "Profile photo removed", { profileImage: null });
+  } catch (error) {
+    console.error("Profile photo remove error:", error);
+    return sendErrorResponse(res, "Something went wrong", HttpStatus.INTERNAL_SERVER_ERROR);
+  }
 });
 
 export default router;

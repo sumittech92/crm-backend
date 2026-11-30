@@ -73,6 +73,22 @@ export class AuthClass {
   }
 
   /** Teachers and students made before work types were stored on the account take it from their profile. */
+  /** The photo shown for an account: its own, or (students / teachers) the one on their profile record. */
+  static async profilePhotoFor(user: { _id: unknown; role?: string | null; profileImage?: string | null }) {
+    if (user.profileImage) return user.profileImage;
+    if (user.role === "student") return (await StudentDetailsModel.findOne({ studentId: user._id }).select("profileImage").lean())?.profileImage ?? null;
+    if (user.role === "teacher") return (await Teacher.findOne({ teacherId: user._id }).select("profileImage").lean())?.profileImage ?? null;
+    return null;
+  }
+
+  /** Saves (or clears) the signed-in user's photo on the account and on the student / teacher record. */
+  static async setProfilePhoto(user: { _id: unknown; role?: string | null }, url: string | null) {
+    await AuthModel.updateOne({ _id: user._id }, { $set: { profileImage: url } });
+    if (user.role === "student") await StudentDetailsModel.updateOne({ studentId: user._id }, { $set: { profileImage: url } });
+    if (user.role === "teacher") await Teacher.updateOne({ teacherId: user._id }, { $set: { profileImage: url } });
+    return url;
+  }
+
   static async resolveWorkType(user: { _id: unknown; role?: string | null; workType?: string | null }) {
     if (user.workType || (user.role !== "teacher" && user.role !== "student")) return user.workType ?? null;
     const profile = user.role === "teacher"

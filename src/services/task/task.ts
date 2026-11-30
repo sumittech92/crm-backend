@@ -7,6 +7,7 @@ import AuthModel from "../../model/Auth/auth.js";
 import TaskSubmission from "../../model/task/taskSubmission.js";
 import StudentDetailsModel from "../../model/students/studentInfo.js";
 import { BatchService } from "../teacher/batchServices.js";
+import { NotificationService } from "../notification/notification.js";
 import { parseDay, todayKey } from "../../utilis/ownerScope.js";
 import { StaffActor, actorScope, isOwnerLike } from "../../utilis/staffAccess.js";
 import { isOwnStoredFile, removeStoredFile } from "../../utilis/storedFiles.js";
@@ -98,6 +99,7 @@ export class TaskService {
     if (!actor.adminId) throw statusError("Only an Owner or teacher can give homework and assignments", HttpStatus.FORBIDDEN);
     const data = await this.prepare(input, actor, actor.adminId);
     const created = await insertWithCode(Task, "taskCode", { status: "assigned", description: null, attachment: null, ...data, kind: input.kind, adminId: actor.adminId, workType: actor.workType, createdBy: actor.userId });
+    void NotificationService.onTaskCreated(created.toObject());
     return (await this.present([created.toObject()], actor))[0];
   }
 
@@ -225,6 +227,7 @@ export class TaskService {
     const previous = await TaskSubmission.findOne({ task: saved._id, student: student._id }).lean();
     await TaskSubmission.updateOne({ task: saved._id, student: student._id }, { $set: { file, status: "submitted", adminId: student.adminId } }, { upsert: true });
     if (previous && previous.file.url !== file.url) removeStoredFile(previous.file.url, "portal");
+    void NotificationService.onTaskSubmitted(student, taskCode, !!previous);
     return (await this.forStudent(student)).find(item => item.taskCode === taskCode);
   }
 }

@@ -29,6 +29,7 @@ import labRoutes from "./lab/lab.js";
 import platformRoutes from "./platform/platform.js";
 import mockPaperRoutes from "./mockPaper/mockPaper.js";
 import onlineClassRoutes from "./onlineClass/onlineClass.js";
+import notificationRoutes from "./notification/notification.js";
 
 const router = express.Router();
 
@@ -62,5 +63,6 @@ router.use("/lab", labRoutes);
 router.use("/platform", platformRoutes);
 router.use("/mock-paper", mockPaperRoutes);
 router.use("/online-class", onlineClassRoutes);
+router.use("/notification", notificationRoutes);
 
  export default router;

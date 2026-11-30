@@ -107,7 +107,7 @@ export const login = async (req, res) => {
       { expiresIn: "1d" },
     );
     await AuthClass.updateAccessToken(user._id, accessToken);
-    const safeUser = { ...user, workType: await AuthClass.resolveWorkType(user), siteSlug: await AuthClass.ensureSiteSlug(user), failedLoginAttempts: 0, disabledModules: access.disabledModules };
+    const safeUser = { ...user, workType: await AuthClass.resolveWorkType(user), siteSlug: await AuthClass.ensureSiteSlug(user), failedLoginAttempts: 0, disabledModules: access.disabledModules, profileImage: await AuthClass.profilePhotoFor(user) };
     delete safeUser.password;
     delete safeUser.accessToken;
     return sendSuccessResponse(res, "Login successful", { user: safeUser, accessToken });

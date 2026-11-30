@@ -8,6 +8,8 @@ export interface AuthDocument extends mongoose.Document {
   role: UserRole | null; workType: "school" | "coaching" | null; deviceToken: string | null; accessToken: string | null; isDeleted: boolean; isBlocked: boolean; failedLoginAttempts: number; lastLogin: number;
   instituteName: string | null; siteSlug: string | null; customDomain: string | null;
   disabledModules: string[];
+  /** Own profile photo (any role); students and teachers also keep it on their profile record. */
+  profileImage: string | null;
   isSuspended: boolean;
   otpHash?: string | null; otpExpiresAt?: Date | null; otpVerifiedAt?: Date | null;
 }
@@ -33,6 +35,7 @@ const authSchema = new mongoose.Schema({
   customDomain: { type: String, default: null },
   // Owners only: modules the Super Admin turned off for this institute (empty = everything on). Teachers follow their owner.
   disabledModules: { type: [String], default: [] },
+  profileImage: { type: String, default: null, trim: true },
   // Owners only: workspace deactivated by the Super Admin (owner, teachers and students can't use it).
   isSuspended: { type: Boolean, default: false },
   lastLogin: { type: Number, default: () => Date.now() },

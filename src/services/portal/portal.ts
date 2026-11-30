@@ -106,8 +106,12 @@ export class PortalService {
     return { session: session?.name ?? null, rollNumber: student.schoolInfo?.rollNumber ?? null, groups };
   }
 
-  /** School: subjects of the student's class with the teacher of their section. */
+  /**
+   * School: subjects of the student's class with the teacher of their section.
+   * Coaching: the subjects of the student's course(s) (kept on the course), each with the batch teacher who teaches it.
+   */
   static async subjects({ student }: PortalContext) {
+    if (student.workType !== "school") return this.coachingSubjects(student);
     const { batches } = await this.groups(student);
     const section = batches[0];
     if (!section) return [];
@@ -115,6 +119,24 @@ export class PortalService {
     const teacherIds = subjects.map(subject => TimetableService.teacherOf(subject, section._id)).filter(Boolean);
     const teachers = new Map((await Teacher.find({ _id: { $in: teacherIds } }).select("fullName").lean()).map(teacher => [String(teacher._id), teacher.fullName]));
     return subjects.map(subject => ({ name: subject.name, code: subject.code, periodsPerWeek: subject.periodsPerWeek, teacher: teachers.get(String(TimetableService.teacherOf(subject, section._id))) ?? null }));
+  }
+
+  private static async coachingSubjects(student: Record<string, any>) {
+    const { batches, courseById } = await this.groups(student);
+    const teachers = await Teacher.find({ _id: { $in: batches.flatMap(batch => batch.teacherIds) } }).select("fullName coachingInfo.subjects schoolInfo.subjects").lean();
+    const subjects = new Map<string, { name: string; code: null; periodsPerWeek: null; teacher: string | null }>();
+    for (const batch of batches) {
+      const course = courseById.get(String(batch.courseId));
+      for (const name of course?.subjects || []) {
+        const key = String(name).toLowerCase();
+        if (subjects.has(key) && subjects.get(key)!.teacher) continue;
+        // The batch teacher whose subjects include this one.
+        const teacher = teachers.find(item => batch.teacherIds.some(id => String(id) === String(item._id))
+          && (item.coachingInfo?.subjects?.length ? item.coachingInfo.subjects : item.schoolInfo?.subjects || []).some(own => String(own).toLowerCase() === key));
+        subjects.set(key, { name, code: null, periodsPerWeek: null, teacher: teacher?.fullName ?? null });
+      }
+    }
+    return [...subjects.values()].sort((a, b) => a.name.localeCompare(b.name));
   }
 
   /** School: the weekly timetable of the student's section. */

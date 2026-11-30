@@ -15,6 +15,8 @@ export interface EntranceCandidate {
     // null until marks are entered.
     marks: number | null;
     remarks: string | null;
+    // "website" when the parent registered online from the institute website.
+    source: "office" | "website";
 }
 
 /**
@@ -36,6 +38,10 @@ export interface EntranceDocument extends Document {
     passMarks: number;
     instructions: string | null;
     cancelled: boolean;
+    // Parents can register from the institute website while this is on (and the test is still ahead).
+    registrationOpen: boolean;
+    // Parents can see marks / result with roll no. + mobile once this is on.
+    resultsPublished: boolean;
     candidates: EntranceCandidate[];
 }
 
@@ -50,6 +56,7 @@ const candidateSchema = new Schema<EntranceCandidate>(
         phoneNumber: { type: String, default: null, trim: true },
         marks: { type: Number, default: null, min: 0 },
         remarks: { type: String, default: null, trim: true },
+        source: { type: String, enum: ["office", "website"], default: "office" },
     },
     { _id: true }
 );
@@ -69,6 +76,8 @@ const entranceSchema = new Schema<EntranceDocument>(
         passMarks: { type: Number, required: true, min: 0 },
         instructions: { type: String, default: null, trim: true },
         cancelled: { type: Boolean, default: false },
+        registrationOpen: { type: Boolean, default: false },
+        resultsPublished: { type: Boolean, default: false },
         candidates: { type: [candidateSchema], default: [] },
     },
     { timestamps: true, versionKey: false, collection: "EntranceTests" }
