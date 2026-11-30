@@ -61,7 +61,14 @@ export class MockPaperService {
       board: input.board, className, subject: input.subject, kind: input.kind,
       chapters: input.kind === "chapter" ? [...new Set<string>(input.chapters)] : [], length: input.length, difficulty: input.difficulty,
     };
-    const written = await writePaper(request);
+    let written;
+    try { written = await writePaper(request); } catch (error) {
+      // Owners and teachers see what to fix on the server; students keep the simple message.
+      if (actor.role !== "student" && (error as { statusCode?: number }).statusCode === HttpStatus.SERVICE_UNAVAILABLE) {
+        throw statusError(`${(error as Error).message.replace(" Please contact the school office.", "")} Server admin: set GEMINI_API_KEY (free) or ANTHROPIC_API_KEY in crm-backend/.env and restart the backend.`, HttpStatus.SERVICE_UNAVAILABLE);
+      }
+      throw error;
+    }
     let number = 0;
     const sections = written.sections.map(section => ({
       name: section.name, description: section.description,
