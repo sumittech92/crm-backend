@@ -10,6 +10,7 @@ import Task from "../../model/task/task.js";
 import { BatchService } from "../teacher/batchServices.js";
 import { escapeRegex, todayKey } from "../../utilis/ownerScope.js";
 import { statusError } from "../../utilis/records.js";
+import { PushService } from "./push.js";
 
 export type NotificationPayload = { type: NotificationType; title: string; body?: string | null; link?: string | null; adminId?: unknown };
 
@@ -32,10 +33,13 @@ export class NotificationService {
     try {
       const recipients = [...new Set(recipientIds.filter(Boolean).map(String))].filter(id => mongoose.Types.ObjectId.isValid(id));
       if (!recipients.length) return;
+      const title = clip(payload.title, 120);
+      const body = payload.body ? clip(payload.body) : null;
       await Notification.insertMany(recipients.map(recipient => ({
-        recipient, adminId: payload.adminId ?? null, type: payload.type, title: clip(payload.title, 120),
-        body: payload.body ? clip(payload.body) : null, link: payload.link ?? null,
+        recipient, adminId: payload.adminId ?? null, type: payload.type, title, body, link: payload.link ?? null,
       })), { ordered: false });
+      // Browser push as well (no-op when Firebase isn't configured); not awaited so the action isn't slowed down.
+      void PushService.send(recipients, { title, body, link: payload.link ?? null, type: payload.type });
     } catch (error) {
       console.error("Notification error:", error);
     }
